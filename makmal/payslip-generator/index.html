@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Payslip Generator — Create a PDF Payslip in 1 Minute</title>
+<meta name="description" content="Make a clean, professional payslip online. Add earnings and deductions, preview instantly, download as PDF. No sign-up for your first payslip.">
+<!-- Prototype only (makmal). Remove noindex when ported to the real product domain. -->
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root { --ink:#1b1f24; --muted:#5b6470; --line:#d9dee5; --bg:#f6f7f9; --card:#fff; --accent:#1f6feb; --accent-ink:#fff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 16px; }
+  header.hero { padding:48px 0 24px; }
+  h1 { font-size:clamp(28px,4vw,40px); line-height:1.15; margin:0 0 8px; }
+  .sub { color:var(--muted); font-size:18px; margin:0 0 20px; }
+  ul.benefits { list-style:none; padding:0; margin:0 0 24px; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  ul.benefits li { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .btn { display:inline-block; border:0; border-radius:8px; padding:12px 18px; font:inherit; font-weight:600; cursor:pointer; text-decoration:none; }
+  .btn-primary { background:var(--accent); color:var(--accent-ink); }
+  .btn-secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  main.tool { display:grid; gap:20px; grid-template-columns:1fr; padding-bottom:48px; }
+  @media (min-width:900px) { main.tool { grid-template-columns: 1fr 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  fieldset { border:0; padding:0; margin:0 0 16px; }
+  legend { font-weight:700; margin-bottom:8px; }
+  label { display:block; font-size:14px; color:var(--muted); margin:8px 0 4px; }
+  input { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  .row { display:grid; grid-template-columns: 1fr 120px 32px; gap:8px; margin-bottom:6px; }
+  .row button { border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  .add { background:none; border:0; color:var(--accent); cursor:pointer; padding:4px 0; font:inherit; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  #slip { position:relative; overflow:hidden; }
+  #slip h2 { margin:0 0 4px; font-size:20px; }
+  #slip table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  #slip th, #slip td { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  #slip td.num, #slip th.num { text-align:right; font-variant-numeric: tabular-nums; }
+  .net { display:flex; justify-content:space-between; font-weight:700; font-size:18px; padding-top:8px; }
+  .meta { color:var(--muted); font-size:14px; }
+  .watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;
+    font-size:44px; font-weight:800; color:rgba(31,111,235,.12); transform:rotate(-24deg); white-space:nowrap; }
+  .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  .note { font-size:13px; color:var(--muted); margin-top:10px; }
+  footer { color:var(--muted); font-size:13px; padding:24px 0 40px; border-top:1px solid var(--line); }
+  @media print {
+    body { background:#fff; }
+    header.hero, #form, .actions, .note, footer { display:none !important; }
+    main.tool { display:block; padding:0; }
+    .card { border:0; padding:0; }
+    .watermark { color:rgba(0,0,0,.10); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Create a professional payslip in under a minute</h1>
+    <p class="sub">For small businesses and freelancers who pay staff without an HR system.</p>
+    <ul class="benefits">
+      <li>Earnings, deductions and net pay calculated for you</li>
+      <li>Clean PDF your staff can keep</li>
+      <li>Your data stays in your browser until you choose to save</li>
+    </ul>
+    <a class="btn btn-primary" href="#form">Generate my free payslip</a>
+  </header>
+
+  <main class="tool">
+    <form id="form" class="card" autocomplete="off" onsubmit="return false">
+      <fieldset>
+        <legend>Company &amp; employee</legend>
+        <label for="company">Company name</label><input id="company" value="Example Studio Ltd">
+        <div class="two">
+          <div><label for="employee">Employee name</label><input id="employee" value="Alex Taylor"></div>
+          <div><label for="position">Position</label><input id="position" value="Designer"></div>
+        </div>
+        <div class="two">
+          <div><label for="period">Pay period</label><input id="period" value="November 2026"></div>
+          <div><label for="currency">Currency symbol</label><input id="currency" value="$" maxlength="4"></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Earnings</legend>
+        <div id="earnings"></div>
+        <button type="button" class="add" data-add="earnings">+ Add earning</button>
+      </fieldset>
+      <fieldset>
+        <legend>Deductions</legend>
+        <div id="deductions"></div>
+        <button type="button" class="add" data-add="deductions">+ Add deduction</button>
+      </fieldset>
+    </form>
+
+    <section class="card" aria-label="Payslip preview">
+      <div id="slip">
+        <div class="watermark" aria-hidden="true">FREE PREVIEW</div>
+        <h2 id="p-company"></h2>
+        <div class="meta">Payslip · <span id="p-period"></span></div>
+        <div class="meta"><span id="p-employee"></span> — <span id="p-position"></span></div>
+        <table>
+          <thead><tr><th>Earnings</th><th class="num">Amount</th></tr></thead>
+          <tbody id="p-earnings"></tbody>
+          <tfoot><tr><th>Gross pay</th><th class="num" id="p-gross"></th></tr></tfoot>
+        </table>
+        <table>
+          <thead><tr><th>Deductions</th><th class="num">Amount</th></tr></thead>
+          <tbody id="p-deductions"></tbody>
+          <tfoot><tr><th>Total deductions</th><th class="num" id="p-ded"></th></tr></tfoot>
+        </table>
+        <div class="net"><span>Net pay</span><span id="p-net"></span></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="download">Download PDF</button>
+        <button type="button" class="btn btn-secondary" id="unlock" disabled title="Coming soon">Remove watermark — one-time pack</button>
+      </div>
+      <p class="note">“Download PDF” opens your browser’s print dialog — choose “Save as PDF”. Nothing you type is sent to a server.</p>
+    </section>
+  </main>
+
+  <footer>Prototype · not a tax or legal document. Check local payroll rules for required deductions.</footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var defaults = {
+    earnings: [["Basic salary", "3000"], ["Overtime", "250"]],
+    deductions: [["Income tax", "320"], ["Pension contribution", "150"]]
+  };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function addRow(kind, label, amount) {
+    var row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<input aria-label="Item" class="lbl"><input aria-label="Amount" class="amt" inputmode="decimal"><button type="button" aria-label="Remove">×</button>';
+    row.querySelector(".lbl").value = label || "";
+    row.querySelector(".amt").value = amount || "";
+    row.querySelector("button").addEventListener("click", function () { row.remove(); render(); });
+    $(kind).appendChild(row);
+  }
+
+  function readRows(kind) {
+    return Array.prototype.map.call($(kind).querySelectorAll(".row"), function (r) {
+      var n = parseFloat(String(r.querySelector(".amt").value).replace(/,/g, ""));
+      return { label: r.querySelector(".lbl").value.trim(), amount: isFinite(n) ? n : 0 };
+    }).filter(function (x) { return x.label || x.amount; });
+  }
+
+  function money(n, cur) {
+    return (n < 0 ? "-" : "") + cur + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fill(tbodyId, rows, cur) {
+    var tb = $(tbodyId);
+    tb.textContent = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var a = document.createElement("td"); a.textContent = r.label || "—";
+      var b = document.createElement("td"); b.className = "num"; b.textContent = money(r.amount, cur);
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    });
+  }
+
+  function sum(rows) { return rows.reduce(function (s, r) { return s + r.amount; }, 0); }
+
+  function render() {
+    var cur = $("currency").value;
+    ["company", "employee", "position", "period"].forEach(function (k) { $("p-" + k).textContent = $(k).value; });
+    var e = readRows("earnings"), d = readRows("deductions");
+    fill("p-earnings", e, cur); fill("p-deductions", d, cur);
+    var gross = sum(e), ded = sum(d);
+    $("p-gross").textContent = money(gross, cur);
+    $("p-ded").textContent = money(ded, cur);
+    $("p-net").textContent = money(gross - ded, cur);
+  }
+
+  ["earnings", "deductions"].forEach(function (k) { defaults[k].forEach(function (r) { addRow(k, r[0], r[1]); }); });
+  document.querySelectorAll("[data-add]").forEach(function (b) {
+    b.addEventListener("click", function () { addRow(b.getAttribute("data-add")); render(); });
+  });
+  $("form").addEventListener("input", render);
+  $("download").addEventListener("click", function () { window.print(); });
+  render();
+  window.__payslip = { render: render, sum: sum };
+})();
+</script>
+</body>
+</html>
