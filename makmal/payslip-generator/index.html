@@ -26,7 +26,10 @@
   fieldset { border:0; padding:0; margin:0 0 16px; }
   legend { font-weight:700; margin-bottom:8px; }
   label { display:block; font-size:14px; color:var(--muted); margin:8px 0 4px; }
-  input { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+  input[aria-invalid="true"] { border-color:#c62828; background:#fff5f5; }
+  .error { color:#c62828; font-size:14px; margin:0; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
   .row { display:grid; grid-template-columns: 1fr 120px 32px; gap:8px; margin-bottom:6px; }
   .row button { border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
   .add { background:none; border:0; color:var(--accent); cursor:pointer; padding:4px 0; font:inherit; }
@@ -78,6 +81,13 @@
           <div><label for="period">Pay period</label><input id="period" value="November 2026"></div>
           <div><label for="currency">Currency symbol</label><input id="currency" value="$" maxlength="4"></div>
         </div>
+        <label for="format">Number format</label>
+        <select id="format">
+          <option value="en">1,234.56 (symbol before)</option>
+          <option value="eu-before">1.234,56 (symbol before)</option>
+          <option value="eu-after">1.234,56 (symbol after)</option>
+          <option value="space-after">1 234,56 (symbol after)</option>
+        </select>
       </fieldset>
       <fieldset>
         <legend>Earnings</legend>
@@ -89,6 +99,7 @@
         <div id="deductions"></div>
         <button type="button" class="add" data-add="deductions">+ Add deduction</button>
       </fieldset>
+      <p class="error" id="amount-error" role="alert" hidden>Check the highlighted amounts: they do not match the number format you chose (up to 2 decimals).</p>
     </form>
 
     <section class="card" aria-label="Payslip preview">
@@ -127,6 +138,14 @@
     earnings: [["Basic salary", "3000"], ["Overtime", "250"]],
     deductions: [["Income tax", "320"], ["Pension contribution", "150"]]
   };
+  // group/dec: separators; after: currency symbol goes after the amount
+  var FORMATS = {
+    "en": { group: ",", dec: ".", after: false },
+    "eu-before": { group: ".", dec: ",", after: false },
+    "eu-after": { group: ".", dec: ",", after: true },
+    "space-after": { group: "\u00a0", dec: ",", after: true }
+  };
+  var fmt = FORMATS.en;
   var $ = function (id) { return document.getElementById(id); };
 
   function addRow(kind, label, amount) {
@@ -139,15 +158,45 @@
     $(kind).appendChild(row);
   }
 
-  function readRows(kind) {
-    return Array.prototype.map.call($(kind).querySelectorAll(".row"), function (r) {
-      var n = parseFloat(String(r.querySelector(".amt").value).replace(/,/g, ""));
-      return { label: r.querySelector(".lbl").value.trim(), amount: isFinite(n) ? n : 0 };
-    }).filter(function (x) { return x.label || x.amount; });
+  // Returns the amount in cents, 0 for blank, or NaN when the text does not fit the format.
+  // Strict on purpose: guessing could turn "1.500,00" into 1.50 on someone's payslip.
+  function parseCents(text) {
+    var t = String(text).replace(/\s/g, "");
+    if (!t) return 0;
+    var g = fmt.group === "\u00a0" ? "" : "\\" + fmt.group;
+    var whole = g ? "\\d+|\\d{1,3}(?:" + g + "\\d{2,3})*" + g + "\\d{3}" : "\\d+";
+    var m = new RegExp("^(-?)(" + whole + ")(?:\\" + fmt.dec + "(\\d{0,2}))?$").exec(t);
+    if (!m) return NaN;
+    var cents = Number(m[2].replace(/\D/g, "")) * 100 + Number(((m[3] || "") + "00").slice(0, 2));
+    return m[1] ? -cents : cents;
   }
 
-  function money(n, cur) {
-    return (n < 0 ? "-" : "") + cur + Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function readRows(kind) {
+    return Array.prototype.map.call($(kind).querySelectorAll(".row"), function (r) {
+      var input = r.querySelector(".amt"), cents = parseCents(input.value);
+      input.setAttribute("aria-invalid", String(isNaN(cents)));
+      return { label: r.querySelector(".lbl").value.trim(), amount: cents };
+    }).filter(function (x) { return x.label || x.amount !== 0; });
+  }
+
+  function plain(cents) {
+    var a = Math.abs(cents);
+    return (cents < 0 ? "-" : "") + Math.floor(a / 100) + fmt.dec + ("0" + (a % 100)).slice(-2);
+  }
+
+  function money(cents, cur) {
+    if (isNaN(cents)) return "—";
+    var n = plain(Math.abs(cents)).replace(/\B(?=(\d{3})+(?!\d))/g, fmt.group);
+    return (cents < 0 ? "-" : "") + (fmt.after ? n + (cur ? "\u00a0" + cur : "") : cur + n);
+  }
+
+  // Rewrite valid amounts in the new format so switching never changes their value.
+  function switchFormat() {
+    var inputs = Array.prototype.slice.call(document.querySelectorAll(".amt"));
+    var cents = inputs.map(function (i) { return i.value.trim() ? parseCents(i.value) : NaN; });
+    fmt = FORMATS[$("format").value];
+    inputs.forEach(function (i, n) { if (!isNaN(cents[n])) i.value = plain(cents[n]); });
+    render();
   }
 
   function fill(tbodyId, rows, cur) {
@@ -172,14 +221,19 @@
     $("p-gross").textContent = money(gross, cur);
     $("p-ded").textContent = money(ded, cur);
     $("p-net").textContent = money(gross - ded, cur);
+    var invalid = isNaN(gross - ded);
+    $("amount-error").hidden = !invalid;
+    $("download").disabled = invalid;
   }
 
   ["earnings", "deductions"].forEach(function (k) { defaults[k].forEach(function (r) { addRow(k, r[0], r[1]); }); });
   document.querySelectorAll("[data-add]").forEach(function (b) {
     b.addEventListener("click", function () { addRow(b.getAttribute("data-add")); render(); });
   });
-  $("form").addEventListener("input", render);
+  $("form").addEventListener("input", function (e) { if (e.target.id !== "format") render(); });
+  $("format").addEventListener("change", switchFormat);
   $("download").addEventListener("click", function () { window.print(); });
+  $("format").value = "en";
   render();
   window.__payslip = { render: render, sum: sum };
 })();

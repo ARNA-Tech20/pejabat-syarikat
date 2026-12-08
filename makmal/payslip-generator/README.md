@@ -5,6 +5,7 @@ Single static file, no build, no dependencies, no network calls.
 
 - Copy: from Kreatif & Pemasaran (Aina, comment on #5).
 - Country-neutral: no local statutory deduction names.
+- Number format selector (4 layouts). Amounts are parsed strictly in cents, max 2 decimals; text that does not fit the chosen format is highlighted and blocks "Download PDF".
 - Free preview carries a "FREE PREVIEW" watermark; "Remove watermark" button is disabled (pricing/payment provider = `perlu-ceo`).
 - `noindex` is set on purpose while it lives in this repo; remove it when ported to the KiraSlip repo/domain.
 
